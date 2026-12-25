@@ -26,7 +26,7 @@ import {
 
 const firebaseConfig = {
   apiKey: "AIzaSyA21-nito08bCIpiYfX4ireSMtsX8uQ4Qk",
-  authDomain: "splitease-8f152.firebaseapp.com",
+  authDomain: "splitease-eta-bay.vercel.app",
   projectId: "splitease-8f152",
   storageBucket: "splitease-8f152.firebasestorage.app",
   messagingSenderId: "910095754535",

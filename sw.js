@@ -1,4 +1,4 @@
-const CACHE_NAME = "splitease-v3";
+const CACHE_NAME = "splitease-v4";
 const ASSETS = [
   "/",
   "/index.html",
@@ -24,8 +24,12 @@ self.addEventListener("activate", (e) => {
 });
 
 self.addEventListener("fetch", (e) => {
-  // Let Firebase, Google Auth, and POST requests pass straight through
-  if (e.request.method !== "GET" || !e.request.url.startsWith(self.location.origin)) {
+  if (
+    e.request.method !== "GET" ||
+    !e.request.url.startsWith(self.location.origin) ||
+    e.request.url.includes("/__/auth/") ||
+    e.request.url.includes("/__/firebase/")
+  ) {
     return;
   }
 
