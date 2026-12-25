@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SplitEase — Bill Splitter</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>SplitEase</h1>
+    <div class="header-actions">
+      <button id="btnExportCsv" class="btn-secondary">Export CSV</button>
+      <button id="btnPrintPdf" class="btn-secondary">Print / PDF</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Section 1: Group Members -->
+    <section class="card">
+      <h2>1. Group Members</h2>
+      <form id="memberForm" class="inline-form">
+        <input type="text" id="memberName" placeholder="Add friend's name (e.g. Alex)" required />
+        <button type="submit" class="btn-primary">Add</button>
+      </form>
+      <ul id="memberList" class="chip-list"></ul>
+    </section>
+
+    <!-- Section 2: Add Expense -->
+    <section class="card">
+      <h2>2. Add Expense</h2>
+      <form id="expenseForm" class="stack-form">
+        <input type="text" id="expDesc" placeholder="Description (e.g. Dinner, Hotel)" required />
+        <div class="row">
+          <input type="number" id="expAmount" placeholder="Amount" step="0.01" min="0.01" required />
+          <select id="expPayer" required></select>
+        </div>
+        <div class="row">
+          <select id="expSplitType">
+            <option value="equal">Split Equally</option>
+            <option value="percent">By Percentage (%)</option>
+            <option value="exact">By Exact Amount</option>
+          </select>
+          <button type="submit" class="btn-primary">Add Expense</button>
+        </div>
+        <div id="customSplitInputs" class="custom-splits"></div>
+      </form>
+    </section>
+
+    <!-- Section 3: Balances & Settlement -->
+    <section class="card">
+      <h2>3. Who Owes Whom (Simplified)</h2>
+      <ul id="settlementList" class="list"></ul>
+    </section>
+
+    <!-- Section 4: Expense History -->
+    <section class="card">
+      <h2>4. Expense History</h2>
+      <ul id="expenseList" class="list"></ul>
+    </section>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("/sw.js");
+    }
+  </script>
+</body>
+</html>
