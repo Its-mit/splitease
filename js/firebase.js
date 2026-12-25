@@ -43,6 +43,7 @@ export async function loginWithGoogle() {
   try {
     await signInWithPopup(auth, provider);
   } catch (error) {
+    if (error.code === "auth/popup-closed-by-user") return;
     console.error("Login error:", error);
     alert(`Login failed: ${error.code}\n${error.message}`);
   }
