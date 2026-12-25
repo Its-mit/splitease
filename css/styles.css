@@ -82,3 +82,26 @@ button {
 }
 
 .custom-splits { display: grid; gap: 0.4rem; }
+
+.btn-success {
+  background: #16a34a;
+  color: #fff;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.85rem;
+}
+.btn-success:hover { background: #15803d; }
+
+.btn-danger {
+  background: #ef4444;
+  color: #fff;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.85rem;
+  margin-left: 0.5rem;
+}
+.btn-danger:hover { background: #dc2626; }
+
+.list-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}

@@ -9,7 +9,8 @@ import {
   joinOnlineGroup,
   addOnlineExpense,
   listenToGroup,
-  listenToUserGroups
+  listenToUserGroups,
+  updateGroupExpenses
 } from "./firebase.js";
 import { calculateBalances, simplifyDebts } from "./splitLogic.js";
 import { exportToCsv } from "./export.js";
@@ -137,20 +138,77 @@ function renderGroup() {
 
   renderCustomInputs();
 
+  // Render Settlements with "Mark Paid" button
   const balances = calculateBalances(members, expenses);
   const settlements = simplifyDebts(balances);
   settlementList.innerHTML = settlements.length
     ? settlements
-        .map((s) => `<li><span><strong>${s.from}</strong> pays <strong>${s.to}</strong></span><strong>₹${s.amount}</strong></li>`)
+        .map(
+          (s) => `
+          <li style="align-items:center;">
+            <span><strong>${s.from}</strong> pays <strong>${s.to}</strong></span>
+            <div class="list-actions">
+              <strong>₹${s.amount}</strong>
+              <button class="btn-success mark-paid-btn"
+                data-from="${s.from}"
+                data-to="${s.to}"
+                data-amount="${s.amount}">
+                Mark Paid
+              </button>
+            </div>
+          </li>`
+        )
         .join("")
     : "<li>All settled up!</li>";
 
+  // Attach "Mark Paid" click events
+  document.querySelectorAll(".mark-paid-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const from = btn.dataset.from;
+      const to = btn.dataset.to;
+      const amount = parseFloat(btn.dataset.amount);
+
+      if (!confirm(`Record that ${from} paid ₹${amount} to ${to}?`)) return;
+
+      await addOnlineExpense(currentGroupId, {
+        desc: `Settlement: ${from} → ${to}`,
+        amount,
+        payer: from,
+        splitType: "settlement",
+        splits: { [to]: amount },
+        createdAt: Date.now()
+      });
+    });
+  });
+
+  // Render Expense History with "Delete" button (newest first)
   expenseList.innerHTML = expenses.length
-    ? [...expenses]
+    ? expenses
+        .map((e, originalIndex) => ({ ...e, originalIndex }))
         .reverse()
-        .map((e) => `<li><span>${e.desc} (by ${e.payer})</span><strong>₹${e.amount.toFixed(2)}</strong></li>`)
+        .map(
+          (e) => `
+          <li style="align-items:center;">
+            <span>${e.desc} <small style="color:#64748b;">(by ${e.payer})</small></span>
+            <div class="list-actions">
+              <strong>₹${e.amount.toFixed(2)}</strong>
+              <button class="btn-danger delete-exp-btn" data-index="${e.originalIndex}">✕</button>
+            </div>
+          </li>`
+        )
         .join("")
     : "<li>No expenses added yet.</li>";
+
+  // Attach "Delete" click events
+  document.querySelectorAll(".delete-exp-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const idx = parseInt(btn.dataset.index, 10);
+      if (!confirm("Delete this entry?")) return;
+
+      const updated = currentGroupData.expenses.filter((_, i) => i !== idx);
+      await updateGroupExpenses(currentGroupId, updated);
+    });
+  });
 }
 
 function renderCustomInputs() {

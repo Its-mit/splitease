@@ -103,3 +103,9 @@ export function listenToUserGroups(uid, callback) {
     callback(groups);
   });
 }
+
+// Replace the expenses array (used when deleting an expense)
+export async function updateGroupExpenses(groupId, expenses) {
+  const groupRef = doc(db, "groups", groupId);
+  await updateDoc(groupRef, { expenses });
+}
