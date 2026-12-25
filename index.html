@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SplitEase — Bill Splitter</title>
+  <title>SplitEase — Live Bill Splitter</title>
   <link rel="stylesheet" href="css/styles.css" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#0f172a" />
@@ -12,60 +12,90 @@
   <header class="topbar">
     <h1>SplitEase</h1>
     <div class="header-actions">
-      <button id="btnExportCsv" class="btn-secondary">Export CSV</button>
-      <button id="btnPrintPdf" class="btn-secondary">Print / PDF</button>
+      <span id="userBadge" style="font-size:0.85rem;margin-right:0.5rem;"></span>
+      <button id="btnLogin" class="btn-primary">Sign in with Google</button>
+      <button id="btnLogout" class="btn-secondary" style="display:none;">Logout</button>
     </div>
   </header>
 
   <main class="container">
-    <!-- Section 1: Group Members -->
-    <section class="card">
-      <h2>1. Group Members</h2>
-      <form id="memberForm" class="inline-form">
-        <input type="text" id="memberName" placeholder="Add friend's name (e.g. Alex)" required />
-        <button type="submit" class="btn-primary">Add</button>
-      </form>
-      <ul id="memberList" class="chip-list"></ul>
+    <!-- Screen 1: Logged Out -->
+    <section id="authCard" class="card" style="text-align:center;padding:2rem;">
+      <h2>Split Bills Live with Friends</h2>
+      <p style="margin:0.75rem 0 1.25rem;color:#475569;">
+        Sign in with Google to create online groups, share invite links, and sync expenses in real time.
+      </p>
+      <button id="btnLoginMain" class="btn-primary">Continue with Google</button>
     </section>
 
-    <!-- Section 2: Add Expense -->
-    <section class="card">
-      <h2>2. Add Expense</h2>
-      <form id="expenseForm" class="stack-form">
-        <input type="text" id="expDesc" placeholder="Description (e.g. Dinner, Hotel)" required />
-        <div class="row">
-          <input type="number" id="expAmount" placeholder="Amount" step="0.01" min="0.01" required />
-          <select id="expPayer" required></select>
-        </div>
-        <div class="row">
-          <select id="expSplitType">
-            <option value="equal">Split Equally</option>
-            <option value="percent">By Percentage (%)</option>
-            <option value="exact">By Exact Amount</option>
-          </select>
-          <button type="submit" class="btn-primary">Add Expense</button>
-        </div>
-        <div id="customSplitInputs" class="custom-splits"></div>
+    <!-- Screen 2: Create or Join a Group -->
+    <section id="lobbyCard" class="card" style="display:none;">
+      <h2>Create or Join a Group</h2>
+      <form id="createGroupForm" class="inline-form" style="margin-bottom:0.75rem;">
+        <input type="text" id="newGroupName" placeholder="New group name (e.g. Goa Trip)" required />
+        <button type="submit" class="btn-primary">Create</button>
+      </form>
+      <form id="joinGroupForm" class="inline-form">
+        <input type="text" id="joinGroupCode" placeholder="Enter 6-letter group code" required />
+        <button type="submit" class="btn-secondary" style="margin-left:0;">Join</button>
       </form>
     </section>
 
-    <!-- Section 3: Balances & Settlement -->
-    <section class="card">
-      <h2>3. Who Owes Whom (Simplified)</h2>
-      <ul id="settlementList" class="list"></ul>
-    </section>
+    <!-- Screen 3: Active Online Group -->
+    <div id="groupWorkspace" style="display:none;gap:1.25rem;flex-direction:column;">
+      <section class="card">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
+          <h2 id="activeGroupTitle" style="margin:0;">Group</h2>
+          <div>
+            <button id="btnShareLink" class="btn-primary">Copy Invite Link</button>
+            <button id="btnLeaveView" class="btn-secondary">Switch Group</button>
+          </div>
+        </div>
+        <ul id="memberList" class="chip-list"></ul>
+      </section>
 
-    <!-- Section 4: Expense History -->
-    <section class="card">
-      <h2>4. Expense History</h2>
-      <ul id="expenseList" class="list"></ul>
-    </section>
+      <section class="card">
+        <h2>Add Expense</h2>
+        <form id="expenseForm" class="stack-form">
+          <input type="text" id="expDesc" placeholder="Description (e.g. Dinner, Hotel)" required />
+          <div class="row">
+            <input type="number" id="expAmount" placeholder="Amount (₹)" step="0.01" min="0.01" required />
+            <select id="expPayer" required></select>
+          </div>
+          <div class="row">
+            <select id="expSplitType">
+              <option value="equal">Split Equally</option>
+              <option value="percent">By Percentage (%)</option>
+              <option value="exact">By Exact Amount</option>
+            </select>
+            <button type="submit" class="btn-primary">Add Expense</button>
+          </div>
+          <div id="customSplitInputs" class="custom-splits"></div>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
+          <h2 style="margin:0;">Who Owes Whom (Simplified)</h2>
+          <div>
+            <button id="btnExportCsv" class="btn-secondary">CSV</button>
+            <button id="btnPrintPdf" class="btn-secondary">PDF</button>
+          </div>
+        </div>
+        <ul id="settlementList" class="list"></ul>
+      </section>
+
+      <section class="card">
+        <h2>Expense History</h2>
+        <ul id="expenseList" class="list"></ul>
+      </section>
+    </div>
   </main>
 
   <script type="module" src="js/app.js"></script>
   <script>
     if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/sw.js");
+      navigator.serviceWorker.register("/sw.js");
     }
   </script>
 </body>

@@ -1,0 +1,81 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {
+  getFirestore,
+  doc,
+  setDoc,
+  getDoc,
+  updateDoc,
+  arrayUnion,
+  onSnapshot
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+// Paste YOUR Firebase config here:
+const firebaseConfig = {
+  apiKey: "AIzaSyA21-nito08bCIpiYfX4ireSMtsX8uQ4Qk",
+  authDomain: "splitease-8f152.firebaseapp.com",
+  projectId: "splitease-8f152",
+  storageBucket: "splitease-8f152.firebasestorage.app",
+  messagingSenderId: "910095754535",
+  appId: "1:910095754535:web:4820b2b8a10e5ebe9cb502"
+};
+
+const app = initializeApp(firebaseConfig);
+export const auth = getAuth(app);
+export const db = getFirestore(app);
+const provider = new GoogleAuthProvider();
+
+// Login / Logout
+export const loginWithGoogle = () => signInWithPopup(auth, provider);
+export const logoutUser = () => signOut(auth);
+export const onUserChange = (callback) => onAuthStateChanged(auth, callback);
+
+// Create a new online group
+export async function createOnlineGroup(groupName, user) {
+  const groupId = Math.random().toString(36).substring(2, 8).toUpperCase();
+  const groupRef = doc(db, "groups", groupId);
+  await setDoc(groupRef, {
+    id: groupId,
+    name: groupName,
+    members: [user.displayName],
+    memberUids: [user.uid],
+    expenses: [],
+    createdAt: Date.now()
+  });
+  return groupId;
+}
+
+// Join an existing group via code or invite link
+export async function joinOnlineGroup(groupId, user) {
+  const groupRef = doc(db, "groups", groupId.toUpperCase());
+  const snap = await getDoc(groupRef);
+  if (!snap.exists()) return null;
+
+  await updateDoc(groupRef, {
+    members: arrayUnion(user.displayName),
+    memberUids: arrayUnion(user.uid)
+  });
+  return groupId.toUpperCase();
+}
+
+// Add an expense to the live group
+export async function addOnlineExpense(groupId, expense) {
+  const groupRef = doc(db, "groups", groupId);
+  await updateDoc(groupRef, {
+    expenses: arrayUnion(expense)
+  });
+}
+
+// Listen for real-time updates from any friend in the group
+export function listenToGroup(groupId, callback) {
+  const groupRef = doc(db, "groups", groupId);
+  return onSnapshot(groupRef, (snap) => {
+    if (snap.exists()) callback(snap.data());
+  });
+}

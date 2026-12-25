@@ -1,9 +1,30 @@
-import { loadData, saveData } from "./storage.js";
+import {
+  loginWithGoogle,
+  logoutUser,
+  onUserChange,
+  createOnlineGroup,
+  joinOnlineGroup,
+  addOnlineExpense,
+  listenToGroup
+} from "./firebase.js";
 import { calculateBalances, simplifyDebts } from "./splitLogic.js";
 import { exportToCsv } from "./export.js";
 
-const state = loadData();
+let currentUser = null;
+let currentGroupId = null;
+let currentGroupData = null;
+let unsubscribeGroup = null;
 
+// UI Elements
+const authCard = document.getElementById("authCard");
+const lobbyCard = document.getElementById("lobbyCard");
+const groupWorkspace = document.getElementById("groupWorkspace");
+const userBadge = document.getElementById("userBadge");
+const btnLogin = document.getElementById("btnLogin");
+const btnLoginMain = document.getElementById("btnLoginMain");
+const btnLogout = document.getElementById("btnLogout");
+
+const activeGroupTitle = document.getElementById("activeGroupTitle");
 const memberList = document.getElementById("memberList");
 const expPayer = document.getElementById("expPayer");
 const expSplitType = document.getElementById("expSplitType");
@@ -11,64 +32,153 @@ const customSplitInputs = document.getElementById("customSplitInputs");
 const settlementList = document.getElementById("settlementList");
 const expenseList = document.getElementById("expenseList");
 
-function render() {
-  // 1. Render Members & Payer Dropdown
-  memberList.innerHTML = state.members.map((m) => `<li>${m}</li>`).join("");
-  expPayer.innerHTML = state.members
+// Auth Buttons
+btnLogin.addEventListener("click", loginWithGoogle);
+btnLoginMain.addEventListener("click", loginWithGoogle);
+btnLogout.addEventListener("click", logoutUser);
+
+// Handle Login / Logout State
+onUserChange(async (user) => {
+  currentUser = user;
+  if (user) {
+    userBadge.textContent = user.displayName;
+    btnLogin.style.display = "none";
+    btnLogout.style.display = "inline-block";
+    authCard.style.display = "none";
+
+    // Check if user opened an invite link (?join=CODE) or has a last-used group
+    const params = new URLSearchParams(window.location.search);
+    const inviteCode = params.get("join") || localStorage.getItem("lastGroupId");
+
+    if (inviteCode) {
+      const joinedId = await joinOnlineGroup(inviteCode, user);
+      if (joinedId) {
+        openGroup(joinedId);
+        window.history.replaceState({}, "", window.location.pathname);
+        return;
+      }
+    }
+    showLobby();
+  } else {
+    userBadge.textContent = "";
+    btnLogin.style.display = "inline-block";
+    btnLogout.style.display = "none";
+    authCard.style.display = "block";
+    lobbyCard.style.display = "none";
+    groupWorkspace.style.display = "none";
+    if (unsubscribeGroup) unsubscribeGroup();
+  }
+});
+
+function showLobby() {
+  if (unsubscribeGroup) unsubscribeGroup();
+  currentGroupId = null;
+  lobbyCard.style.display = "block";
+  groupWorkspace.style.display = "none";
+}
+
+function openGroup(groupId) {
+  currentGroupId = groupId;
+  localStorage.setItem("lastGroupId", groupId);
+  lobbyCard.style.display = "none";
+  groupWorkspace.style.display = "flex";
+
+  if (unsubscribeGroup) unsubscribeGroup();
+  unsubscribeGroup = listenToGroup(groupId, (data) => {
+    currentGroupData = data;
+    renderGroup();
+  });
+}
+
+function renderGroup() {
+  if (!currentGroupData) return;
+  const { name, id, members, expenses } = currentGroupData;
+
+  activeGroupTitle.textContent = `${name} (${id})`;
+  memberList.innerHTML = members.map((m) => `<li>${m}</li>`).join("");
+  expPayer.innerHTML = members
     .map((m) => `<option value="${m}">Paid by ${m}</option>`)
     .join("");
 
-  // 2. Render Custom Split Inputs if needed
   renderCustomInputs();
 
-  // 3. Render Settlements
-  const balances = calculateBalances(state.members, state.expenses);
+  const balances = calculateBalances(members, expenses);
   const settlements = simplifyDebts(balances);
   settlementList.innerHTML = settlements.length
-    ? settlements.map((s) => `<li><span><strong>${s.from}</strong> pays <strong>${s.to}</strong></span><strong>₹${s.amount}</strong></li>`).join("")
+    ? settlements
+        .map((s) => `<li><span><strong>${s.from}</strong> pays <strong>${s.to}</strong></span><strong>₹${s.amount}</strong></li>`)
+        .join("")
     : "<li>All settled up!</li>";
 
-  // 4. Render Expense History
-  expenseList.innerHTML = state.expenses.length
-    ? state.expenses.map((e) => `<li><span>${e.desc} (by ${e.payer})</span><strong>₹${e.amount.toFixed(2)}</strong></li>`).join("")
+  expenseList.innerHTML = expenses.length
+    ? [...expenses]
+        .reverse()
+        .map((e) => `<li><span>${e.desc} (by ${e.payer})</span><strong>₹${e.amount.toFixed(2)}</strong></li>`)
+        .join("")
     : "<li>No expenses added yet.</li>";
 }
 
 function renderCustomInputs() {
   const type = expSplitType.value;
-  if (type === "equal") {
+  if (type === "equal" || !currentGroupData) {
     customSplitInputs.innerHTML = "";
     return;
   }
   const placeholder = type === "percent" ? "%" : "Exact amount";
-  customSplitInputs.innerHTML = state.members
+  customSplitInputs.innerHTML = currentGroupData.members
     .map((m) => `
       <div class="row">
-        <label style="min-width:80px;align-self:center;">${m}</label>
+        <label style="min-width:100px;align-self:center;">${m}</label>
         <input type="number" step="0.01" class="split-val" data-member="${m}" placeholder="${placeholder}" required />
       </div>
     `).join("");
 }
 
-// Event: Add Member
-document.getElementById("memberForm").addEventListener("submit", (e) => {
+// Create Group
+document.getElementById("createGroupForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const input = document.getElementById("memberName");
-  const name = input.value.trim();
-  if (name && !state.members.includes(name)) {
-    state.members.push(name);
-    saveData(state);
-    render();
-  }
-  input.value = "";
+  const name = document.getElementById("newGroupName").value.trim();
+  if (!name || !currentUser) return;
+  const groupId = await createOnlineGroup(name, currentUser);
+  e.target.reset();
+  openGroup(groupId);
 });
 
-// Event: Change Split Type
+// Join Group by Code
+document.getElementById("joinGroupForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const code = document.getElementById("joinGroupCode").value.trim();
+  if (!code || !currentUser) return;
+  const joinedId = await joinOnlineGroup(code, currentUser);
+  if (joinedId) {
+    e.target.reset();
+    openGroup(joinedId);
+  } else {
+    alert("Group not found! Check the code and try again.");
+  }
+});
+
+// Share Invite Link
+document.getElementById("btnShareLink").addEventListener("click", async () => {
+  const link = `${window.location.origin}/?join=${currentGroupId}`;
+  await navigator.clipboard.writeText(link);
+  alert(`Invite link copied!\nSend this to friends:\n${link}`);
+});
+
+// Switch Group
+document.getElementById("btnLeaveView").addEventListener("click", () => {
+  localStorage.removeItem("lastGroupId");
+  showLobby();
+});
+
+// Change Split Type
 expSplitType.addEventListener("change", renderCustomInputs);
 
-// Event: Add Expense
-document.getElementById("expenseForm").addEventListener("submit", (e) => {
+// Add Expense
+document.getElementById("expenseForm").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (!currentGroupData) return;
+
   const desc = document.getElementById("expDesc").value.trim();
   const amount = parseFloat(document.getElementById("expAmount").value);
   const payer = expPayer.value;
@@ -76,8 +186,8 @@ document.getElementById("expenseForm").addEventListener("submit", (e) => {
   const splits = {};
 
   if (splitType === "equal") {
-    const share = amount / state.members.length;
-    state.members.forEach((m) => (splits[m] = share));
+    const share = amount / currentGroupData.members.length;
+    currentGroupData.members.forEach((m) => (splits[m] = share));
   } else {
     document.querySelectorAll(".split-val").forEach((inp) => {
       const val = parseFloat(inp.value) || 0;
@@ -85,14 +195,20 @@ document.getElementById("expenseForm").addEventListener("submit", (e) => {
     });
   }
 
-  state.expenses.unshift({ desc, amount, payer, splitType, splits });
-  saveData(state);
+  await addOnlineExpense(currentGroupId, {
+    desc,
+    amount,
+    payer,
+    splitType,
+    splits,
+    createdAt: Date.now()
+  });
+
   e.target.reset();
-  render();
 });
 
-// Event: Exports
-document.getElementById("btnExportCsv").addEventListener("click", () => exportToCsv(state.expenses));
+// Exports
+document.getElementById("btnExportCsv").addEventListener("click", () => {
+  if (currentGroupData) exportToCsv(currentGroupData.expenses);
+});
 document.getElementById("btnPrintPdf").addEventListener("click", () => window.print());
-
-render();
