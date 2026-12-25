@@ -12,7 +12,9 @@ import {
   listenToUserGroups,
   updateGroupExpenses,
   updateGroupUpis,
-  leaveOrDeleteGroup
+  leaveOrDeleteGroup,
+  getUserGroupsOnce,
+  deleteUserAccount
 } from "./firebase.js";
 import { calculateBalances, simplifyDebts } from "./splitLogic.js";
 import { exportToCsv } from "./export.js";
@@ -33,6 +35,7 @@ const userBadge = document.getElementById("userBadge");
 const btnLogin = document.getElementById("btnLogin");
 const btnLoginMain = document.getElementById("btnLoginMain");
 const btnLogout = document.getElementById("btnLogout");
+const btnDeleteAccount = document.getElementById("btnDeleteAccount");
 
 const activeGroupTitle = document.getElementById("activeGroupTitle");
 const memberList = document.getElementById("memberList");
@@ -55,6 +58,7 @@ onUserChange(async (user) => {
     userBadge.textContent = user.displayName;
     btnLogin.style.display = "none";
     btnLogout.style.display = "inline-block";
+    btnDeleteAccount.style.display = "inline-block";
     authCard.style.display = "none";
 
     // Check if user opened an invite link (?join=CODE) or has a last-used group
@@ -74,6 +78,7 @@ onUserChange(async (user) => {
     userBadge.textContent = "";
     btnLogin.style.display = "inline-block";
     btnLogout.style.display = "none";
+    btnDeleteAccount.style.display = "none";
     authCard.style.display = "block";
     lobbyCard.style.display = "none";
     groupWorkspace.style.display = "none";
@@ -462,4 +467,49 @@ document.getElementById("upiForm").addEventListener("submit", async (e) => {
 
   await updateGroupUpis(currentGroupId, updatedUpis);
   alert(upiId ? "UPI ID saved for this group!" : "UPI ID removed.");
+});
+
+// Delete Account (checks all groups for unpaid bills first)
+btnDeleteAccount.addEventListener("click", async () => {
+  if (!currentUser) return;
+
+  try {
+    const groups = await getUserGroupsOnce(currentUser.uid);
+
+    // Block deletion if the user owes money in any group
+    const unpaidGroups = groups
+      .map((g) => ({ name: g.name, owed: getUserPayableAmount(g, currentUser) }))
+      .filter((g) => g.owed > 0);
+
+    if (unpaidGroups.length > 0) {
+      const details = unpaidGroups
+        .map((g) => `• ${g.name}: ₹${g.owed.toFixed(2)}`)
+        .join("\n");
+      alert(`You cannot delete your account yet.\nPlease clear your payable bills in:\n${details}`);
+      return;
+    }
+
+    const ok = confirm(
+      "Are you sure you want to permanently delete your account?\nYou will be removed from all groups, while other members keep their group history."
+    );
+    if (!ok) return;
+
+    // Stop live listeners before deleting
+    if (unsubscribeGroup) unsubscribeGroup();
+    if (unsubscribeMyGroups) unsubscribeMyGroups();
+
+    // Leave all groups (or delete if last member)
+    for (const g of groups) {
+      await leaveOrDeleteGroup(g.id, currentUser);
+    }
+
+    localStorage.removeItem("lastGroupId");
+    localStorage.removeItem("myUpiId");
+
+    await deleteUserAccount();
+    alert("Your account has been permanently deleted.");
+  } catch (error) {
+    console.error("Delete account error:", error);
+    alert(`Could not delete account: ${error.message}`);
+  }
 });

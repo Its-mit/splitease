@@ -4,13 +4,16 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   signOut,
-  onAuthStateChanged
+  onAuthStateChanged,
+  deleteUser,
+  reauthenticateWithPopup
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {
   getFirestore,
   doc,
   setDoc,
   getDoc,
+  getDocs,
   updateDoc,
   deleteDoc,
   arrayUnion,
@@ -135,5 +138,35 @@ export async function leaveOrDeleteGroup(groupId, user) {
       memberUids: arrayRemove(user.uid),
       members: arrayRemove(user.displayName)
     });
+  }
+}
+
+// Fetch all groups a user belongs to once (used before deleting account)
+export async function getUserGroupsOnce(uid) {
+  const q = query(
+    collection(db, "groups"),
+    where("memberUids", "array-contains", uid)
+  );
+  const snapshot = await getDocs(q);
+  const groups = [];
+  snapshot.forEach((docSnap) => groups.push(docSnap.data()));
+  return groups;
+}
+
+// Permanently delete the user's Firebase Auth account
+export async function deleteUserAccount() {
+  const user = auth.currentUser;
+  if (!user) return;
+
+  try {
+    await deleteUser(user);
+  } catch (error) {
+    // Firebase requires a recent login before deleting an account
+    if (error.code === "auth/requires-recent-login") {
+      await reauthenticateWithPopup(user, provider);
+      await deleteUser(user);
+    } else {
+      throw error;
+    }
   }
 }
