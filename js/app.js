@@ -82,6 +82,13 @@ onUserChange(async (user) => {
   }
 });
 
+
+function getUserPayableAmount(groupData, user) {
+  const balances = calculateBalances(groupData.members || [], groupData.expenses || []);
+  const myBalance = balances[user.displayName] || 0;
+  return myBalance < -0.01 ? Math.abs(myBalance) : 0;
+}
+
 function showLobby() {
   if (unsubscribeGroup) unsubscribeGroup();
   currentGroupId = null;
@@ -120,8 +127,16 @@ function showLobby() {
     document.querySelectorAll(".delete-group-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const id = btn.dataset.id;
-        const name = btn.dataset.name;
-        if (!confirm(`Delete "${name}" from your groups?\nOther members will still keep it until they delete it too.`)) {
+        const group = groups.find((g) => g.id === id);
+        if (!group) return;
+
+        const owed = getUserPayableAmount(group, currentUser);
+        if (owed > 0) {
+          alert(`You cannot leave "${group.name}" yet.\nYou still have ₹${owed.toFixed(2)} in payable bills. Please clear them first.`);
+          return;
+        }
+
+        if (!confirm(`Delete "${group.name}" from your groups?\nOther members will still keep it until they delete it too.`)) {
           return;
         }
         await leaveOrDeleteGroup(id, currentUser);
@@ -328,6 +343,12 @@ document.getElementById("btnLeaveView").addEventListener("click", () => {
 document.getElementById("btnDeleteGroup").addEventListener("click", async () => {
   if (!currentGroupId || !currentUser || !currentGroupData) return;
 
+  const owed = getUserPayableAmount(currentGroupData, currentUser);
+  if (owed > 0) {
+    alert(`You cannot leave "${currentGroupData.name}" yet.\nYou still have ₹${owed.toFixed(2)} in payable bills. Please clear them first.`);
+    return;
+  }
+
   const ok = confirm(
     `Delete "${currentGroupData.name}" from your account?\nOther members will stay in the group until they delete it too.`
   );
@@ -340,7 +361,6 @@ document.getElementById("btnDeleteGroup").addEventListener("click", async () => 
   await leaveOrDeleteGroup(idToLeave, currentUser);
   showLobby();
 });
-
 // Change Split Type
 expSplitType.addEventListener("change", renderCustomInputs);
 
