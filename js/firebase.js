@@ -16,7 +16,6 @@ import {
   onSnapshot
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
-// Paste YOUR Firebase config here:
 const firebaseConfig = {
   apiKey: "AIzaSyA21-nito08bCIpiYfX4ireSMtsX8uQ4Qk",
   authDomain: "splitease-8f152.firebaseapp.com",
@@ -40,6 +39,7 @@ export async function loginWithGoogle() {
     alert(`Login failed: ${error.code}\n${error.message}`);
   }
 }
+
 export const logoutUser = () => signOut(auth);
 export const onUserChange = (callback) => onAuthStateChanged(auth, callback);
 
