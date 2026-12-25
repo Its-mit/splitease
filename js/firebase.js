@@ -1,16 +1,3 @@
-import {
-  getFirestore,
-  doc,
-  setDoc,
-  getDoc,
-  updateDoc,
-  arrayUnion,
-  onSnapshot,
-  collection,
-  query,
-  where
-} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import {
   getAuth,
@@ -26,7 +13,10 @@ import {
   getDoc,
   updateDoc,
   arrayUnion,
-  onSnapshot
+  onSnapshot,
+  collection,
+  query,
+  where
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -100,7 +90,6 @@ export function listenToGroup(groupId, callback) {
   });
 }
 
-
 // Listen to all groups the logged-in user belongs to
 export function listenToUserGroups(uid, callback) {
   const q = query(
@@ -110,7 +99,6 @@ export function listenToUserGroups(uid, callback) {
   return onSnapshot(q, (snapshot) => {
     const groups = [];
     snapshot.forEach((docSnap) => groups.push(docSnap.data()));
-    // Sort newest first
     groups.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     callback(groups);
   });
