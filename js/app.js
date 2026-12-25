@@ -10,7 +10,8 @@ import {
   addOnlineExpense,
   listenToGroup,
   listenToUserGroups,
-  updateGroupExpenses
+  updateGroupExpenses,
+  updateGroupUpis
 } from "./firebase.js";
 import { calculateBalances, simplifyDebts } from "./splitLogic.js";
 import { exportToCsv } from "./export.js";
@@ -39,6 +40,7 @@ const expSplitType = document.getElementById("expSplitType");
 const customSplitInputs = document.getElementById("customSplitInputs");
 const settlementList = document.getElementById("settlementList");
 const expenseList = document.getElementById("expenseList");
+const myUpiInput = document.getElementById("myUpiInput");
 
 // Auth Buttons
 btnLogin.addEventListener("click", loginWithGoogle);
@@ -132,6 +134,12 @@ function renderGroup() {
 
   activeGroupTitle.textContent = `${name} (${id})`;
   memberList.innerHTML = members.map((m) => `<li>${m}</li>`).join("");
+  if (document.activeElement !== myUpiInput && currentUser) {
+    myUpiInput.value =
+      (currentGroupData.memberUpis && currentGroupData.memberUpis[currentUser.displayName]) ||
+      localStorage.getItem("myUpiId") ||
+      "";
+  }
   expPayer.innerHTML = members
     .map((m) => `<option value="${m}">Paid by ${m}</option>`)
     .join("");
@@ -143,12 +151,21 @@ function renderGroup() {
   const settlements = simplifyDebts(balances);
   settlementList.innerHTML = settlements.length
     ? settlements
-        .map(
-          (s) => `
+        .map((s) => {
+          const upiId = currentGroupData.memberUpis && currentGroupData.memberUpis[s.to];
+          const upiLink = upiId
+            ? `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(s.to)}&am=${s.amount}&cu=INR&tn=${encodeURIComponent(`SplitEase - ${name}`)}`
+            : "";
+          const upiBtn = upiId
+            ? `<a href="${upiLink}" class="btn-upi">Pay UPI</a>`
+            : "";
+
+          return `
           <li style="align-items:center;">
             <span><strong>${s.from}</strong> pays <strong>${s.to}</strong></span>
             <div class="list-actions">
               <strong>₹${s.amount}</strong>
+              ${upiBtn}
               <button class="btn-success mark-paid-btn"
                 data-from="${s.from}"
                 data-to="${s.to}"
@@ -156,8 +173,8 @@ function renderGroup() {
                 Mark Paid
               </button>
             </div>
-          </li>`
-        )
+          </li>`;
+        })
         .join("")
     : "<li>All settled up!</li>";
 
@@ -305,3 +322,25 @@ document.getElementById("btnExportCsv").addEventListener("click", () => {
   if (currentGroupData) exportToCsv(currentGroupData.expenses);
 });
 document.getElementById("btnPrintPdf").addEventListener("click", () => window.print());
+
+
+// Save UPI ID for this group
+document.getElementById("upiForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!currentGroupData || !currentUser) return;
+
+  const upiId = myUpiInput.value.trim();
+  if (upiId && !upiId.includes("@")) {
+    alert("Please enter a valid UPI ID (e.g. name@oksbi)");
+    return;
+  }
+
+  localStorage.setItem("myUpiId", upiId);
+  const updatedUpis = {
+    ...(currentGroupData.memberUpis || {}),
+    [currentUser.displayName]: upiId
+  };
+
+  await updateGroupUpis(currentGroupId, updatedUpis);
+  alert(upiId ? "UPI ID saved for this group!" : "UPI ID removed.");
+});

@@ -109,3 +109,9 @@ export async function updateGroupExpenses(groupId, expenses) {
   const groupRef = doc(db, "groups", groupId);
   await updateDoc(groupRef, { expenses });
 }
+
+// Save member UPI IDs for direct UPI payments
+export async function updateGroupUpis(groupId, memberUpis) {
+  const groupRef = doc(db, "groups", groupId);
+  await updateDoc(groupRef, { memberUpis });
+}
