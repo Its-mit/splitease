@@ -1,3 +1,6 @@
+
+
+
 import {
   loginWithGoogle,
   logoutUser,
@@ -5,7 +8,8 @@ import {
   createOnlineGroup,
   joinOnlineGroup,
   addOnlineExpense,
-  listenToGroup
+  listenToGroup,
+  listenToUserGroups
 } from "./firebase.js";
 import { calculateBalances, simplifyDebts } from "./splitLogic.js";
 import { exportToCsv } from "./export.js";
@@ -14,6 +18,9 @@ let currentUser = null;
 let currentGroupId = null;
 let currentGroupData = null;
 let unsubscribeGroup = null;
+
+let unsubscribeMyGroups = null;
+const myGroupsList = document.getElementById("myGroupsList");
 
 // UI Elements
 const authCard = document.getElementById("authCard");
@@ -67,6 +74,7 @@ onUserChange(async (user) => {
     lobbyCard.style.display = "none";
     groupWorkspace.style.display = "none";
     if (unsubscribeGroup) unsubscribeGroup();
+    if (unsubscribeMyGroups) unsubscribeMyGroups();
   }
 });
 
@@ -75,6 +83,33 @@ function showLobby() {
   currentGroupId = null;
   lobbyCard.style.display = "block";
   groupWorkspace.style.display = "none";
+
+  if (unsubscribeMyGroups) unsubscribeMyGroups();
+  unsubscribeMyGroups = listenToUserGroups(currentUser.uid, (groups) => {
+    if (!groups.length) {
+      myGroupsList.innerHTML = "<li>No groups yet. Create one above!</li>";
+      return;
+    }
+
+    myGroupsList.innerHTML = groups
+      .map(
+        (g) => `
+        <li style="align-items:center;">
+          <div>
+            <strong>${g.name}</strong>
+            <div style="font-size:0.8rem;color:#64748b;">
+              Code: ${g.id} • ${g.members.length} member(s)
+            </div>
+          </div>
+          <button class="btn-primary open-group-btn" data-id="${g.id}">Open</button>
+        </li>`
+      )
+      .join("");
+
+    document.querySelectorAll(".open-group-btn").forEach((btn) => {
+      btn.addEventListener("click", () => openGroup(btn.dataset.id));
+    });
+  });
 }
 
 function openGroup(groupId) {

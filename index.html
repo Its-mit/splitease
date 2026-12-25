@@ -29,16 +29,23 @@
     </section>
 
     <!-- Screen 2: Create or Join a Group -->
+    <!-- Screen 2: Create, Join, or Open Your Groups -->
     <section id="lobbyCard" class="card" style="display:none;">
       <h2>Create or Join a Group</h2>
       <form id="createGroupForm" class="inline-form" style="margin-bottom:0.75rem;">
         <input type="text" id="newGroupName" placeholder="New group name (e.g. Goa Trip)" required />
         <button type="submit" class="btn-primary">Create</button>
       </form>
-      <form id="joinGroupForm" class="inline-form">
+      <form id="joinGroupForm" class="inline-form" style="margin-bottom:1.25rem;">
         <input type="text" id="joinGroupCode" placeholder="Enter 6-letter group code" required />
         <button type="submit" class="btn-secondary" style="margin-left:0;">Join</button>
       </form>
+
+      <hr style="border:none;border-top:1px solid #e2e8f0;margin-bottom:1rem;" />
+      <h2>Your Groups</h2>
+      <ul id="myGroupsList" class="list">
+        <li>Loading your groups...</li>
+      </ul>
     </section>
 
     <!-- Screen 3: Active Online Group -->
