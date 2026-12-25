@@ -12,7 +12,9 @@ import {
   setDoc,
   getDoc,
   updateDoc,
+  deleteDoc,
   arrayUnion,
+  arrayRemove,
   onSnapshot,
   collection,
   query,
@@ -114,4 +116,24 @@ export async function updateGroupExpenses(groupId, expenses) {
 export async function updateGroupUpis(groupId, memberUpis) {
   const groupRef = doc(db, "groups", groupId);
   await updateDoc(groupRef, { memberUpis });
+}
+
+
+// Remove current user from the group; permanently delete if no members remain
+export async function leaveOrDeleteGroup(groupId, user) {
+  const groupRef = doc(db, "groups", groupId);
+  const snap = await getDoc(groupRef);
+  if (!snap.exists()) return;
+
+  const data = snap.data();
+  const remainingUids = (data.memberUids || []).filter((uid) => uid !== user.uid);
+
+  if (remainingUids.length === 0) {
+    await deleteDoc(groupRef);
+  } else {
+    await updateDoc(groupRef, {
+      memberUids: arrayRemove(user.uid),
+      members: arrayRemove(user.displayName)
+    });
+  }
 }

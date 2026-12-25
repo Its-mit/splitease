@@ -11,7 +11,8 @@ import {
   listenToGroup,
   listenToUserGroups,
   updateGroupExpenses,
-  updateGroupUpis
+  updateGroupUpis,
+  leaveOrDeleteGroup
 } from "./firebase.js";
 import { calculateBalances, simplifyDebts } from "./splitLogic.js";
 import { exportToCsv } from "./export.js";
@@ -104,13 +105,30 @@ function showLobby() {
               Code: ${g.id} • ${g.members.length} member(s)
             </div>
           </div>
-          <button class="btn-primary open-group-btn" data-id="${g.id}">Open</button>
+          <div class="list-actions">
+            <button class="btn-primary open-group-btn" data-id="${g.id}">Open</button>
+            <button class="btn-danger delete-group-btn" data-id="${g.id}" data-name="${g.name}">Delete</button>
+          </div>
         </li>`
       )
       .join("");
 
     document.querySelectorAll(".open-group-btn").forEach((btn) => {
       btn.addEventListener("click", () => openGroup(btn.dataset.id));
+    });
+
+    document.querySelectorAll(".delete-group-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.dataset.id;
+        const name = btn.dataset.name;
+        if (!confirm(`Delete "${name}" from your groups?\nOther members will still keep it until they delete it too.`)) {
+          return;
+        }
+        await leaveOrDeleteGroup(id, currentUser);
+        if (localStorage.getItem("lastGroupId") === id) {
+          localStorage.removeItem("lastGroupId");
+        }
+      });
     });
   });
 }
@@ -303,6 +321,23 @@ document.getElementById("btnShareLink").addEventListener("click", async () => {
 // Switch Group
 document.getElementById("btnLeaveView").addEventListener("click", () => {
   localStorage.removeItem("lastGroupId");
+  showLobby();
+});
+
+// Delete / Leave Active Group
+document.getElementById("btnDeleteGroup").addEventListener("click", async () => {
+  if (!currentGroupId || !currentUser || !currentGroupData) return;
+
+  const ok = confirm(
+    `Delete "${currentGroupData.name}" from your account?\nOther members will stay in the group until they delete it too.`
+  );
+  if (!ok) return;
+
+  const idToLeave = currentGroupId;
+  if (unsubscribeGroup) unsubscribeGroup();
+  localStorage.removeItem("lastGroupId");
+
+  await leaveOrDeleteGroup(idToLeave, currentUser);
   showLobby();
 });
 
