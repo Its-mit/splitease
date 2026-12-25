@@ -229,19 +229,44 @@ function renderGroup() {
 }
 
 function renderCustomInputs() {
+  if (!currentGroupData) return;
   const type = expSplitType.value;
-  if (type === "equal" || !currentGroupData) {
-    customSplitInputs.innerHTML = "";
+
+  if (type === "equal") {
+    customSplitInputs.innerHTML = `
+      <div style="font-size:0.85rem;color:#64748b;margin-bottom:0.25rem;">
+        Uncheck anyone who didn't share this expense:
+      </div>
+      <div class="checkbox-grid">
+        ${currentGroupData.members
+          .map(
+            (m) => `
+          <label class="member-check">
+            <input type="checkbox" class="split-check" data-member="${m}" checked />
+            <span>${m}</span>
+          </label>`
+          )
+          .join("")}
+      </div>
+    `;
     return;
   }
-  const placeholder = type === "percent" ? "%" : "Exact amount";
+
+  const placeholder =
+    type === "shares" ? "Shares (e.g. 1, 2, or 0)" :
+    type === "percent" ? "%" : "Exact amount (₹)";
+  const defaultVal = type === "shares" ? "1" : "";
+
   customSplitInputs.innerHTML = currentGroupData.members
-    .map((m) => `
+    .map(
+      (m) => `
       <div class="row">
         <label style="min-width:100px;align-self:center;">${m}</label>
-        <input type="number" step="0.01" class="split-val" data-member="${m}" placeholder="${placeholder}" required />
+        <input type="number" step="0.01" min="0" value="${defaultVal}" class="split-val" data-member="${m}" placeholder="${placeholder}" required />
       </div>
-    `).join("");
+    `
+    )
+    .join("");
 }
 
 // Create Group
@@ -296,13 +321,52 @@ document.getElementById("expenseForm").addEventListener("submit", async (e) => {
   const splits = {};
 
   if (splitType === "equal") {
-    const share = amount / currentGroupData.members.length;
-    currentGroupData.members.forEach((m) => (splits[m] = share));
-  } else {
+    const selected = [...document.querySelectorAll(".split-check:checked")].map(
+      (cb) => cb.dataset.member
+    );
+    if (!selected.length) {
+      alert("Select at least one member to split the expense.");
+      return;
+    }
+    const share = amount / selected.length;
+    selected.forEach((m) => (splits[m] = share));
+  } else if (splitType === "shares") {
+    let totalShares = 0;
+    const rawShares = {};
     document.querySelectorAll(".split-val").forEach((inp) => {
       const val = parseFloat(inp.value) || 0;
-      splits[inp.dataset.member] = splitType === "percent" ? (amount * val) / 100 : val;
+      rawShares[inp.dataset.member] = val;
+      totalShares += val;
     });
+    if (totalShares <= 0) {
+      alert("Total shares must be greater than 0.");
+      return;
+    }
+    Object.entries(rawShares).forEach(([m, val]) => {
+      if (val > 0) splits[m] = (amount * val) / totalShares;
+    });
+  } else if (splitType === "percent") {
+    let totalPct = 0;
+    document.querySelectorAll(".split-val").forEach((inp) => {
+      const val = parseFloat(inp.value) || 0;
+      totalPct += val;
+      if (val > 0) splits[inp.dataset.member] = (amount * val) / 100;
+    });
+    if (Math.abs(totalPct - 100) > 0.1) {
+      alert(`Percentages must add up to 100% (currently ${totalPct}%).`);
+      return;
+    }
+  } else if (splitType === "exact") {
+    let totalExact = 0;
+    document.querySelectorAll(".split-val").forEach((inp) => {
+      const val = parseFloat(inp.value) || 0;
+      totalExact += val;
+      if (val > 0) splits[inp.dataset.member] = val;
+    });
+    if (Math.abs(totalExact - amount) > 0.05) {
+      alert(`Exact amounts must add up to ₹${amount.toFixed(2)} (currently ₹${totalExact.toFixed(2)}).`);
+      return;
+    }
   }
 
   await addOnlineExpense(currentGroupId, {
@@ -315,8 +379,8 @@ document.getElementById("expenseForm").addEventListener("submit", async (e) => {
   });
 
   e.target.reset();
+  renderCustomInputs();
 });
-
 // Exports
 document.getElementById("btnExportCsv").addEventListener("click", () => {
   if (currentGroupData) exportToCsv(currentGroupData.expenses);
