@@ -1,6 +1,4 @@
 
-
-
 import {
   loginWithGoogle,
   logoutUser,
@@ -14,6 +12,7 @@ import {
   updateGroupUpis,
   leaveOrDeleteGroup,
   getUserGroupsOnce,
+  reverifyGoogleUser,
   deleteUserAccount
 } from "./firebase.js";
 import { calculateBalances, simplifyDebts } from "./splitLogic.js";
@@ -469,7 +468,7 @@ document.getElementById("upiForm").addEventListener("submit", async (e) => {
   alert(upiId ? "UPI ID saved for this group!" : "UPI ID removed.");
 });
 
-// Delete Account (checks all groups for unpaid bills first)
+// Delete Account (checks unpaid bills, re-verifies with Google, then deletes)
 btnDeleteAccount.addEventListener("click", async () => {
   if (!currentUser) return;
 
@@ -490,15 +489,18 @@ btnDeleteAccount.addEventListener("click", async () => {
     }
 
     const ok = confirm(
-      "Are you sure you want to permanently delete your account?\nYou will be removed from all groups, while other members keep their group history."
+      "Are you sure you want to permanently delete your account?\nYou will be asked to confirm with Google, then removed from all groups."
     );
     if (!ok) return;
 
-    // Stop live listeners before deleting
+    // 1. Re-verify with Google FIRST so Firebase doesn't throw 400 Bad Request
+    await reverifyGoogleUser();
+
+    // 2. Stop live listeners before removing groups
     if (unsubscribeGroup) unsubscribeGroup();
     if (unsubscribeMyGroups) unsubscribeMyGroups();
 
-    // Leave all groups (or delete if last member)
+    // 3. Leave all groups (or delete if last member)
     for (const g of groups) {
       await leaveOrDeleteGroup(g.id, currentUser);
     }
@@ -506,10 +508,15 @@ btnDeleteAccount.addEventListener("click", async () => {
     localStorage.removeItem("lastGroupId");
     localStorage.removeItem("myUpiId");
 
+    // 4. Delete the Firebase Auth account cleanly
     await deleteUserAccount();
     alert("Your account has been permanently deleted.");
   } catch (error) {
     console.error("Delete account error:", error);
-    alert(`Could not delete account: ${error.message}`);
+    if (error.code === "auth/popup-closed-by-user") {
+      alert("Account deletion cancelled.");
+    } else {
+      alert(`Could not delete account: ${error.message}`);
+    }
   }
 });

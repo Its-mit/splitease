@@ -153,20 +153,16 @@ export async function getUserGroupsOnce(uid) {
   return groups;
 }
 
+// Re-verify with Google before sensitive actions like deleting an account
+export async function reverifyGoogleUser() {
+  const user = auth.currentUser;
+  if (!user) return;
+  await reauthenticateWithPopup(user, provider);
+}
+
 // Permanently delete the user's Firebase Auth account
 export async function deleteUserAccount() {
   const user = auth.currentUser;
   if (!user) return;
-
-  try {
-    await deleteUser(user);
-  } catch (error) {
-    // Firebase requires a recent login before deleting an account
-    if (error.code === "auth/requires-recent-login") {
-      await reauthenticateWithPopup(user, provider);
-      await deleteUser(user);
-    } else {
-      throw error;
-    }
-  }
+  await deleteUser(user);
 }
