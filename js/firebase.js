@@ -32,7 +32,14 @@ export const db = getFirestore(app);
 const provider = new GoogleAuthProvider();
 
 // Login / Logout
-export const loginWithGoogle = () => signInWithPopup(auth, provider);
+export async function loginWithGoogle() {
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (error) {
+    console.error("Login error:", error);
+    alert(`Login failed: ${error.code}\n${error.message}`);
+  }
+}
 export const logoutUser = () => signOut(auth);
 export const onUserChange = (callback) => onAuthStateChanged(auth, callback);
 
