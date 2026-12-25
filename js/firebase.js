@@ -3,6 +3,8 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signOut,
   onAuthStateChanged,
   deleteUser,
@@ -38,10 +40,24 @@ export const auth = getAuth(app);
 export const db = getFirestore(app);
 const provider = new GoogleAuthProvider();
 
+const isMobileOrPWA =
+  /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  window.matchMedia("(display-mode: standalone)").matches;
+
+// Complete any pending mobile redirect login on page load
+getRedirectResult(auth).catch((error) => {
+  console.error("Redirect login error:", error);
+  alert(`Mobile login failed: ${error.code}\n${error.message}`);
+});
+
 // Login / Logout
 export async function loginWithGoogle() {
   try {
-    await signInWithPopup(auth, provider);
+    if (isMobileOrPWA) {
+      await signInWithRedirect(auth, provider);
+    } else {
+      await signInWithPopup(auth, provider);
+    }
   } catch (error) {
     if (error.code === "auth/popup-closed-by-user") return;
     console.error("Login error:", error);
