@@ -119,7 +119,6 @@ function showLobby() {
           </div>
           <div class="list-actions">
             <button class="btn-primary open-group-btn" data-id="${g.id}">Open</button>
-            <button class="btn-secondary edit-group-btn" data-id="${g.id}">Edit</button>
             <button class="btn-danger delete-group-btn" data-id="${g.id}">Delete</button>
           </div>
         </li>`
@@ -543,5 +542,27 @@ btnDeleteAccount.addEventListener("click", async () => {
     } else {
       alert(`Could not delete account: ${error.message}`);
     }
+  }
+});
+
+
+// Three-dot group options menu toggle
+const btnGroupMenu = document.getElementById("btnGroupMenu");
+const groupMenuDropdown = document.getElementById("groupMenuDropdown");
+
+btnGroupMenu.addEventListener("click", (e) => {
+  e.stopPropagation();
+  groupMenuDropdown.classList.toggle("open");
+});
+
+// Close menu when an option is clicked
+groupMenuDropdown.addEventListener("click", () => {
+  groupMenuDropdown.classList.remove("open");
+});
+
+// Close menu when clicking anywhere outside
+document.addEventListener("click", (e) => {
+  if (!groupMenuDropdown.contains(e.target) && e.target !== btnGroupMenu) {
+    groupMenuDropdown.classList.remove("open");
   }
 });
