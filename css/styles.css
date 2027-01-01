@@ -140,3 +140,117 @@ button {
   width: auto;
   margin: 0;
 }
+
+
+/* === Mobile UI Polish === */
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+  overflow-x: hidden;
+}
+
+button,
+input,
+select,
+.btn-upi {
+  min-height: 42px;
+  font-size: 16px; /* Prevents Safari/iOS from zooming in on focus */
+}
+
+/* Mobile breakpoint */
+@media (max-width: 600px) {
+  .topbar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.65rem;
+    padding: 0.85rem 1rem;
+  }
+
+  .topbar > div,
+  .topbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    width: 100%;
+  }
+
+  .topbar button {
+    flex: 1 1 auto;
+    margin-left: 0;
+  }
+
+  .container {
+    padding: 0.75rem;
+  }
+
+  .card {
+    padding: 1rem;
+    border-radius: 12px;
+  }
+
+  /* Stack inline forms (Create/Join Group, UPI ID) */
+  .inline-form {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .inline-form input,
+  .inline-form button {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  /* Stack expense form rows */
+  .row {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .row input,
+  .row select,
+  .row label {
+    width: 100%;
+  }
+
+  /* Group header buttons wrap neatly */
+  #groupWorkspace .card > div:first-child {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.65rem;
+  }
+
+  #groupWorkspace .card > div:first-child > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    width: 100%;
+  }
+
+  #groupWorkspace .card > div:first-child button {
+    flex: 1 1 auto;
+    margin-left: 0;
+    font-size: 0.88rem;
+  }
+
+  /* Settlement, Group, and Expense list items wrap cleanly */
+  .list li {
+    flex-direction: column;
+    align-items: flex-start !important;
+    gap: 0.55rem;
+    padding: 0.75rem 0;
+  }
+
+  .list-actions {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .btn-danger {
+    margin-left: 0;
+  }
+}
