@@ -69,13 +69,16 @@ onUserChange(async (user) => {
     const params = new URLSearchParams(window.location.search);
     const inviteCode = params.get("join") || localStorage.getItem("lastGroupId");
 
-    if (inviteCode) {
-      const joinedId = await joinOnlineGroup(inviteCode, user);
-      if (joinedId) {
-        openGroup(joinedId);
-        window.history.replaceState({}, "", window.location.pathname);
-        return;
-      }
+    const urlParams = new URLSearchParams(window.location.search);
+    const inviteGroupId = urlParams.get("group");
+
+    if (inviteGroupId) {
+      await joinOnlineGroup(inviteGroupId, user);
+      window.history.replaceState({}, document.title, window.location.pathname);
+      openGroup(inviteGroupId);
+    } else {
+      localStorage.removeItem("lastGroupId");
+      showLobby();
     }
     showLobby();
   } else {
@@ -194,7 +197,6 @@ function renderMyGroupsList(groups) {
           </div>
           <div class="list-actions">
             <button class="btn-primary open-group-btn" data-id="${g.id}">Open</button>
-            <button class="btn-secondary edit-group-btn" data-id="${g.id}">Edit</button>
             <button class="btn-danger delete-group-btn" data-id="${g.id}">Delete</button>
           </div>
         </li>`;
