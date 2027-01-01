@@ -1,4 +1,4 @@
-const CACHE_NAME = "splitease-v8";
+const CACHE_NAME = "splitease-v10";
 const ASSETS = [
   "/",
   "/index.html",

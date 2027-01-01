@@ -207,7 +207,7 @@ function renderGroup() {
 
   renderCustomInputs();
 
-  // Render Settlements with "Mark Paid" button
+  // Render Settlements with "Pay By" dropdown (UPI, Cash, Mark Paid)
   const balances = calculateBalances(members, expenses);
   const settlements = simplifyDebts(balances);
   settlementList.innerHTML = settlements.length
@@ -217,39 +217,114 @@ function renderGroup() {
           const upiLink = upiId
             ? `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(s.to)}&am=${s.amount}&cu=INR&tn=${encodeURIComponent(`SplitEase - ${name}`)}`
             : "";
-          const upiBtn = upiId
-            ? `<a href="${upiLink}" class="btn-upi">Pay UPI</a>`
-            : "";
+
+          const upiItem = upiId
+            ? `<a href="${upiLink}" class="pay-option pay-option-upi">Pay UPI</a>`
+            : `<button type="button" class="pay-option pay-option-upi no-upi-btn" data-to="${s.to}">Pay UPI</button>`;
 
           return `
           <li style="align-items:center;">
             <span><strong>${s.from}</strong> pays <strong>${s.to}</strong></span>
             <div class="list-actions">
               <strong>₹${s.amount}</strong>
-              ${upiBtn}
-              <button class="btn-success mark-paid-btn"
-                data-from="${s.from}"
-                data-to="${s.to}"
-                data-amount="${s.amount}">
-                Mark Paid
-              </button>
+              <div class="pay-by-wrap">
+                <button type="button" class="btn-pay-by pay-by-toggle">Pay By ▾</button>
+                <div class="pay-by-dropdown">
+                  ${upiItem}
+                  <button type="button" class="pay-option pay-option-cash pay-cash-btn"
+                    data-from="${s.from}"
+                    data-to="${s.to}"
+                    data-amount="${s.amount}">
+                    Cash
+                  </button>
+                  <button type="button" class="pay-option pay-option-paid mark-paid-btn"
+                    data-from="${s.from}"
+                    data-to="${s.to}"
+                    data-amount="${s.amount}">
+                    Mark Paid
+                  </button>
+                </div>
+              </div>
             </div>
           </li>`;
         })
         .join("")
     : "<li>All settled up!</li>";
 
-  // Attach "Mark Paid" click events
+  // Toggle "Pay By" dropdown
+  document.querySelectorAll(".pay-by-toggle").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const dropdown = btn.nextElementSibling;
+      const isOpen = dropdown.classList.contains("open");
+      document.querySelectorAll(".pay-by-dropdown.open").forEach((d) => d.classList.remove("open"));
+      if (!isOpen) dropdown.classList.add("open");
+    });
+  });
+
+  // Alert if receiver hasn't saved a UPI ID yet
+  document.querySelectorAll(".no-upi-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".pay-by-dropdown.open").forEach((d) => d.classList.remove("open"));
+      alert(`${btn.dataset.to} hasn't saved a UPI ID in this group yet.`);
+    });
+  });
+
+  // Cash payment (supports partial or full payment)
+  document.querySelectorAll(".pay-cash-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      document.querySelectorAll(".pay-by-dropdown.open").forEach((d) => d.classList.remove("open"));
+
+      const from = btn.dataset.from;
+      const to = btn.dataset.to;
+      const totalOwed = parseFloat(btn.dataset.amount);
+
+      const input = prompt(
+        `Enter cash amount paid by ${from} to ${to}\n(Total owed: ₹${totalOwed.toFixed(2)}):`,
+        totalOwed.toFixed(2)
+      );
+      if (input === null) return;
+
+      const cashPaid = parseFloat(input);
+      if (isNaN(cashPaid) || cashPaid <= 0) {
+        alert("Please enter a valid cash amount greater than ₹0.");
+        return;
+      }
+      if (cashPaid > totalOwed + 0.01) {
+        alert(`Cash amount cannot exceed the owed amount (₹${totalOwed.toFixed(2)}).`);
+        return;
+      }
+
+      const remaining = Math.max(0, totalOwed - cashPaid);
+      const desc =
+        remaining > 0.01
+          ? `Cash Payment (Partial): ${from} → ${to} • ₹${remaining.toFixed(2)} remaining`
+          : `Cash Payment (Full): ${from} → ${to}`;
+
+      await addOnlineExpense(currentGroupId, {
+        desc,
+        amount: cashPaid,
+        payer: from,
+        splitType: "cash-settlement",
+        splits: { [to]: cashPaid },
+        createdAt: Date.now()
+      });
+    });
+  });
+
+  // Mark Paid (full settlement)
   document.querySelectorAll(".mark-paid-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
+      document.querySelectorAll(".pay-by-dropdown.open").forEach((d) => d.classList.remove("open"));
+
       const from = btn.dataset.from;
       const to = btn.dataset.to;
       const amount = parseFloat(btn.dataset.amount);
 
-      if (!confirm(`Record that ${from} paid ₹${amount} to ${to}?`)) return;
+      if (!confirm(`Mark full payment of ₹${amount.toFixed(2)} from ${from} to ${to} as paid?`)) return;
 
       await addOnlineExpense(currentGroupId, {
-        desc: `Settlement: ${from} → ${to}`,
+        desc: `Settlement (Marked Paid): ${from} → ${to}`,
         amount,
         payer: from,
         splitType: "settlement",
@@ -259,24 +334,38 @@ function renderGroup() {
     });
   });
 
-  // Render Expense History with "Delete" button (newest first)
+  // Render Expense History with Date, Time & "Delete" button (newest first)
   expenseList.innerHTML = expenses.length
     ? expenses
         .map((e, originalIndex) => ({ ...e, originalIndex }))
         .reverse()
-        .map(
-          (e) => `
+        .map((e) => {
+          const dateStr = e.createdAt
+            ? new Date(e.createdAt).toLocaleString("en-IN", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit"
+              })
+            : "Earlier";
+
+          return `
           <li style="align-items:center;">
-            <span>${e.desc} <small style="color:#64748b;">(by ${e.payer})</small></span>
+            <div>
+              <span>${e.desc} <small style="color:#64748b;">(by ${e.payer})</small></span>
+              <div style="font-size:0.78rem;color:#94a3b8;margin-top:2px;">${dateStr}</div>
+            </div>
             <div class="list-actions">
               <strong>₹${e.amount.toFixed(2)}</strong>
               <button class="btn-danger delete-exp-btn" data-index="${e.originalIndex}">✕</button>
             </div>
-          </li>`
-        )
+          </li>`;
+        })
         .join("")
     : "<li>No expenses added yet.</li>";
 
+    
   // Attach "Delete" click events
   document.querySelectorAll(".delete-exp-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -560,9 +649,12 @@ groupMenuDropdown.addEventListener("click", () => {
   groupMenuDropdown.classList.remove("open");
 });
 
-// Close menu when clicking anywhere outside
+// Close menus when clicking anywhere outside
 document.addEventListener("click", (e) => {
   if (!groupMenuDropdown.contains(e.target) && e.target !== btnGroupMenu) {
     groupMenuDropdown.classList.remove("open");
+  }
+  if (!e.target.closest(".pay-by-wrap")) {
+    document.querySelectorAll(".pay-by-dropdown.open").forEach((d) => d.classList.remove("open"));
   }
 });
