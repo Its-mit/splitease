@@ -183,3 +183,9 @@ export async function deleteUserAccount() {
   if (!user) return;
   await deleteUser(user);
 }
+
+// Rename an existing group
+export async function updateGroupName(groupId, newName) {
+  const groupRef = doc(db, "groups", groupId);
+  await updateDoc(groupRef, { name: newName });
+}

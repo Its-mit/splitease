@@ -13,7 +13,8 @@ import {
   leaveOrDeleteGroup,
   getUserGroupsOnce,
   reverifyGoogleUser,
-  deleteUserAccount
+  deleteUserAccount,
+  updateGroupName
 } from "./firebase.js";
 import { calculateBalances, simplifyDebts } from "./splitLogic.js";
 import { exportToCsv } from "./export.js";
@@ -118,7 +119,8 @@ function showLobby() {
           </div>
           <div class="list-actions">
             <button class="btn-primary open-group-btn" data-id="${g.id}">Open</button>
-            <button class="btn-danger delete-group-btn" data-id="${g.id}" data-name="${g.name}">Delete</button>
+            <button class="btn-secondary edit-group-btn" data-id="${g.id}">Edit</button>
+            <button class="btn-danger delete-group-btn" data-id="${g.id}">Delete</button>
           </div>
         </li>`
       )
@@ -126,6 +128,19 @@ function showLobby() {
 
     document.querySelectorAll(".open-group-btn").forEach((btn) => {
       btn.addEventListener("click", () => openGroup(btn.dataset.id));
+    });
+
+    document.querySelectorAll(".edit-group-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.dataset.id;
+        const group = groups.find((g) => g.id === id);
+        if (!group) return;
+
+        const newName = prompt("Enter new group name:", group.name);
+        if (!newName || !newName.trim() || newName.trim() === group.name) return;
+
+        await updateGroupName(id, newName.trim());
+      });
     });
 
     document.querySelectorAll(".delete-group-btn").forEach((btn) => {
@@ -149,6 +164,16 @@ function showLobby() {
         }
       });
     });
+        // Edit Active Group Name
+    document.getElementById("btnEditGroupName").addEventListener("click", async () => {
+      if (!currentGroupId || !currentGroupData) return;
+
+      const newName = prompt("Enter new group name:", currentGroupData.name);
+      if (!newName || !newName.trim() || newName.trim() === currentGroupData.name) return;
+
+      await updateGroupName(currentGroupId, newName.trim());
+    });
+
   });
 }
 
