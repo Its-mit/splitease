@@ -36,6 +36,9 @@ const btnLogin = document.getElementById("btnLogin");
 const btnLoginMain = document.getElementById("btnLoginMain");
 const btnLogout = document.getElementById("btnLogout");
 const btnDeleteAccount = document.getElementById("btnDeleteAccount");
+const btnNotify = document.getElementById("btnNotify");
+const btnToggleMute = document.getElementById("btnToggleMute");
+let lastNotifiedAt = Date.now();
 
 const activeGroupTitle = document.getElementById("activeGroupTitle");
 const memberList = document.getElementById("memberList");
@@ -58,6 +61,7 @@ onUserChange(async (user) => {
     userBadge.textContent = user.displayName;
     btnLogin.style.display = "none";
     btnLogout.style.display = "inline-block";
+    btnNotify.style.display = "none";
     btnDeleteAccount.style.display = "inline-block";
     authCard.style.display = "none";
 
@@ -94,90 +98,160 @@ function getUserPayableAmount(groupData, user) {
   return myBalance < -0.01 ? Math.abs(myBalance) : 0;
 }
 
-function showLobby() {
-  if (unsubscribeGroup) unsubscribeGroup();
-  currentGroupId = null;
-  lobbyCard.style.display = "block";
-  groupWorkspace.style.display = "none";
 
-  if (unsubscribeMyGroups) unsubscribeMyGroups();
-  unsubscribeMyGroups = listenToUserGroups(currentUser.uid, (groups) => {
-    if (!groups.length) {
-      myGroupsList.innerHTML = "<li>No groups yet. Create one above!</li>";
-      return;
+// --- Notification & Unread Helpers ---
+function getMutedGroups() {
+  return JSON.parse(localStorage.getItem("mutedGroups") || "[]");
+}
+
+function isGroupMuted(groupId) {
+  return getMutedGroups().includes(groupId);
+}
+
+function markGroupSeen(groupId) {
+  localStorage.setItem(`lastSeen_${groupId}`, Date.now().toString());
+}
+
+function getUnreadCount(group) {
+  if (!currentUser) return 0;
+  const lastSeen = parseInt(localStorage.getItem(`lastSeen_${group.id}`) || "0", 10);
+  return (group.expenses || []).filter(
+    (e) => (e.createdAt || 0) > lastSeen && e.payer !== currentUser.displayName
+  ).length;
+}
+
+async function sendLiveNotification(title, body) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+
+  try {
+    // Use Service Worker notification when available (works best on Android PWA)
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) {
+      reg.showNotification(title, {
+        body,
+        icon: "https://cdn-icons-png.flaticon.com/512/2331/2331941.png",
+        badge: "https://cdn-icons-png.flaticon.com/512/2331/2331941.png"
+      });
+    } else {
+      new Notification(title, { body });
     }
+  } catch (err) {
+    console.warn("Notification skipped:", err);
+  }
+}
 
-    myGroupsList.innerHTML = groups
-      .map(
-        (g) => `
+function updateNotifyButton() {
+  if (!("Notification" in window) || !currentUser) {
+    btnNotify.style.display = "none";
+    return;
+  }
+  btnNotify.style.display = Notification.permission === "granted" ? "none" : "inline-block";
+}
+
+function renderMyGroupsList(groups) {
+  if (!groups.length) {
+    myGroupsList.innerHTML = "<li>No groups yet. Create one above!</li>";
+    return;
+  }
+
+  myGroupsList.innerHTML = groups
+    .map((g) => {
+      const unread = getUnreadCount(g);
+      const badge = unread > 0 ? `<span class="unread-badge">${unread} new</span>` : "";
+      const muted = isGroupMuted(g.id) ? `<span class="muted-tag">Muted</span>` : "";
+
+      return `
         <li style="align-items:center;">
           <div>
-            <strong>${g.name}</strong>
+            <strong>${g.name}</strong>${badge}${muted}
             <div style="font-size:0.8rem;color:#64748b;">
               Code: ${g.id} • ${g.members.length} member(s)
             </div>
           </div>
           <div class="list-actions">
             <button class="btn-primary open-group-btn" data-id="${g.id}">Open</button>
+            <button class="btn-secondary edit-group-btn" data-id="${g.id}">Edit</button>
             <button class="btn-danger delete-group-btn" data-id="${g.id}">Delete</button>
           </div>
-        </li>`
-      )
-      .join("");
+        </li>`;
+    })
+    .join("");
 
-    document.querySelectorAll(".open-group-btn").forEach((btn) => {
-      btn.addEventListener("click", () => openGroup(btn.dataset.id));
-    });
-
-    document.querySelectorAll(".edit-group-btn").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const id = btn.dataset.id;
-        const group = groups.find((g) => g.id === id);
-        if (!group) return;
-
-        const newName = prompt("Enter new group name:", group.name);
-        if (!newName || !newName.trim() || newName.trim() === group.name) return;
-
-        await updateGroupName(id, newName.trim());
-      });
-    });
-
-    document.querySelectorAll(".delete-group-btn").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const id = btn.dataset.id;
-        const group = groups.find((g) => g.id === id);
-        if (!group) return;
-
-        const owed = getUserPayableAmount(group, currentUser);
-        if (owed > 0) {
-          alert(`You cannot leave "${group.name}" yet.\nYou still have ₹${owed.toFixed(2)} in payable bills. Please clear them first.`);
-          return;
-        }
-
-        if (!confirm(`Delete "${group.name}" from your groups?\nOther members will still keep it until they delete it too.`)) {
-          return;
-        }
-        await leaveOrDeleteGroup(id, currentUser);
-        if (localStorage.getItem("lastGroupId") === id) {
-          localStorage.removeItem("lastGroupId");
-        }
-      });
-    });
-        // Edit Active Group Name
-    document.getElementById("btnEditGroupName").addEventListener("click", async () => {
-      if (!currentGroupId || !currentGroupData) return;
-
-      const newName = prompt("Enter new group name:", currentGroupData.name);
-      if (!newName || !newName.trim() || newName.trim() === currentGroupData.name) return;
-
-      await updateGroupName(currentGroupId, newName.trim());
-    });
-
+  document.querySelectorAll(".open-group-btn").forEach((btn) => {
+    btn.addEventListener("click", () => openGroup(btn.dataset.id));
   });
+
+  document.querySelectorAll(".edit-group-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.dataset.id;
+      const group = groups.find((g) => g.id === id);
+      if (!group) return;
+
+      const newName = prompt("Enter new group name:", group.name);
+      if (!newName || !newName.trim() || newName.trim() === group.name) return;
+
+      await updateGroupName(id, newName.trim());
+    });
+  });
+
+  document.querySelectorAll(".delete-group-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.dataset.id;
+      const group = groups.find((g) => g.id === id);
+      if (!group) return;
+
+      const owed = getUserPayableAmount(group, currentUser);
+      if (owed > 0) {
+        alert(`You cannot leave "${group.name}" yet.\nYou still have ₹${owed.toFixed(2)} in payable bills. Please clear them first.`);
+        return;
+      }
+
+      if (!confirm(`Delete "${group.name}" from your groups?\nOther members will still keep it until they delete it too.`)) {
+        return;
+      }
+      await leaveOrDeleteGroup(id, currentUser);
+      if (localStorage.getItem("lastGroupId") === id) {
+        localStorage.removeItem("lastGroupId");
+      }
+    });
+  });
+}
+
+function showLobby() {
+  if (unsubscribeGroup) unsubscribeGroup();
+  currentGroupId = null;
+  lobbyCard.style.display = "block";
+  groupWorkspace.style.display = "none";
+
+  if (!unsubscribeMyGroups && currentUser) {
+    unsubscribeMyGroups = listenToUserGroups(currentUser.uid, (groups) => {
+      // Check for brand-new expenses from other members and notify
+      let newestSeen = lastNotifiedAt;
+      groups.forEach((g) => {
+        if (isGroupMuted(g.id)) return;
+        (g.expenses || []).forEach((e) => {
+          if ((e.createdAt || 0) > lastNotifiedAt && e.payer !== currentUser.displayName) {
+            sendLiveNotification(
+              `${g.name} — New Activity`,
+              `${e.payer}: ${e.desc} (₹${Number(e.amount).toFixed(2)})`
+            );
+            if (e.createdAt > newestSeen) newestSeen = e.createdAt;
+          }
+        });
+      });
+      lastNotifiedAt = newestSeen;
+
+      renderMyGroupsList(groups);
+    });
+  }
 }
 
 function openGroup(groupId) {
   currentGroupId = groupId;
+  markGroupSeen(groupId);
+  btnToggleMute.textContent = isGroupMuted(groupId)
+    ? "Unmute Notifications"
+    : "Mute Notifications";
   localStorage.setItem("lastGroupId", groupId);
   lobbyCard.style.display = "none";
   groupWorkspace.style.display = "flex";
@@ -191,6 +265,7 @@ function openGroup(groupId) {
 
 function renderGroup() {
   if (!currentGroupData) return;
+  markGroupSeen(currentGroupId);
   const { name, id, members, expenses } = currentGroupData;
 
   activeGroupTitle.textContent = `${name} (${id})`;
@@ -365,7 +440,7 @@ function renderGroup() {
         .join("")
     : "<li>No expenses added yet.</li>";
 
-    
+
   // Attach "Delete" click events
   document.querySelectorAll(".delete-exp-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -657,4 +732,35 @@ document.addEventListener("click", (e) => {
   if (!e.target.closest(".pay-by-wrap")) {
     document.querySelectorAll(".pay-by-dropdown.open").forEach((d) => d.classList.remove("open"));
   }
+});
+
+// Request browser/phone notification permission
+btnNotify.addEventListener("click", async () => {
+  if (!("Notification" in window)) {
+    alert("Notifications are not supported on this browser.");
+    return;
+  }
+  const permission = await Notification.requestPermission();
+  updateNotifyButton();
+  if (permission === "granted") {
+    sendLiveNotification("SplitEase Alerts Enabled", "You'll be notified when friends add expenses or payments.");
+  } else {
+    alert("Notifications were blocked. You can enable them anytime in your browser site settings.");
+  }
+});
+
+// Toggle Mute / Unmute for the active group
+btnToggleMute.addEventListener("click", () => {
+  if (!currentGroupId) return;
+  let muted = getMutedGroups();
+  if (muted.includes(currentGroupId)) {
+    muted = muted.filter((id) => id !== currentGroupId);
+    btnToggleMute.textContent = "Mute Notifications";
+    alert("Notifications unmuted for this group.");
+  } else {
+    muted.push(currentGroupId);
+    btnToggleMute.textContent = "Unmute Notifications";
+    alert("Notifications muted for this group.");
+  }
+  localStorage.setItem("mutedGroups", JSON.stringify(muted));
 });

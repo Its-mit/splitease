@@ -402,3 +402,28 @@ select,
 .pay-option-upi { color: #7c3aed; }
 .pay-option-cash { color: #0369a1; border-top: 1px solid #f1f5f9; }
 .pay-option-paid { color: #15803d; border-top: 1px solid #f1f5f9; }
+
+
+/* === Unread Badges & Muted Tag === */
+.unread-badge {
+  display: inline-block;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  margin-left: 0.45rem;
+  vertical-align: middle;
+}
+
+.muted-tag {
+  display: inline-block;
+  font-size: 0.72rem;
+  color: #64748b;
+  background: #e2e8f0;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  margin-left: 0.4rem;
+  vertical-align: middle;
+}
