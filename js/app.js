@@ -120,20 +120,44 @@ function getUnreadCount(group) {
   ).length;
 }
 
+function playNotificationChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, ctx.currentTime); // Crisp chime tone
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.35);
+  } catch (err) {
+    console.warn("Chime blocked until user interacts with page:", err);
+  }
+}
+
 async function sendLiveNotification(title, body) {
+  playNotificationChime();
+
   if (!("Notification" in window) || Notification.permission !== "granted") return;
 
   try {
-    // Use Service Worker notification when available (works best on Android PWA)
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg) {
       reg.showNotification(title, {
         body,
+        silent: false,
+        vibrate: [200, 100, 200],
         icon: "https://cdn-icons-png.flaticon.com/512/2331/2331941.png",
         badge: "https://cdn-icons-png.flaticon.com/512/2331/2331941.png"
       });
     } else {
-      new Notification(title, { body });
+      new Notification(title, { body, silent: false });
     }
   } catch (err) {
     console.warn("Notification skipped:", err);
